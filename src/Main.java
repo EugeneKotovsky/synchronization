@@ -6,6 +6,29 @@ public class Main {
     public static void main(String[] args) throws InterruptedException {
         List<Thread> threads = new ArrayList<>();
 
+        Thread loggerThread = new Thread(() -> {
+            while (!Thread.interrupted()) {
+                synchronized (sizeToFreq) {
+                    try {
+                        sizeToFreq.wait();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                    int maxFreq = 0;
+                    int mostCommon = 0;
+                    for (Map.Entry<Integer, Integer> entry : sizeToFreq.entrySet()) {
+                        if (entry.getValue() > maxFreq) {
+                            maxFreq = entry.getValue();
+                            mostCommon = entry.getKey();
+                        }
+                    }
+                    System.out.println("Текущий лидер: " + mostCommon + " (встретилось " + maxFreq + " раз)");
+                }
+            }
+        });
+        loggerThread.start();
+
         for (int i = 0; i < 1000; i++) {
             Thread thread = new Thread(() -> {
                 String route = generateRoute("RLRFR", 100);
@@ -16,6 +39,7 @@ public class Main {
                 }
                 synchronized (sizeToFreq) {
                     sizeToFreq.put(countR, sizeToFreq.getOrDefault(countR, 0) + 1);
+                    sizeToFreq.notify();
                 }
             });
             threads.add(thread);
@@ -25,6 +49,9 @@ public class Main {
         for (Thread thread : threads) {
             thread.join();
         }
+
+        loggerThread.interrupt();
+        loggerThread.join();
 
         int maxFreq = -1;
         int mostCommonSize = -1;
